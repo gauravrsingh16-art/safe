@@ -68,6 +68,20 @@ export interface SafetyZone {
   active: boolean;
   description: string;
   riskScore: number;
+  reason?: string; // Explicit safety reason (e.g., 24x7 Tourist Patrol, High Scam Rate, Unlit Docks)
+  city?: string; // 'Mumbai' | 'Indore' | etc.
+}
+
+export interface TouristReview {
+  id: string;
+  author: string;
+  date: string;
+  location: string;
+  lat: number;
+  lng: number;
+  rating: number;
+  comment: string;
+  safetyTag: 'SAFE' | 'CAUTION' | 'HAZARD';
 }
 
 export interface AlertRecord {
@@ -152,4 +166,73 @@ export interface LiveTouristTelemetry {
   isLive: boolean; // updated within last 30s
   lastUpdatedText: string;
 }
+
+export type TripStatus = 'UPCOMING' | 'ACTIVE' | 'COMPLETED';
+
+export interface Trip {
+  id: string;
+  touristId: string;
+  destination: string;
+  startDate: string;
+  endDate: string;
+  durationDays: number;
+  travelersCount: number;
+  status: TripStatus;
+  interests?: string[];
+  tripPassCode: string;
+  riskStatus: 'LOW' | 'MEDIUM' | 'HIGH';
+  qrCodeUrl?: string;
+}
+
+export interface PlaceRecommendation {
+  id: string;
+  name: string;
+  category: 'HERITAGE' | 'FOOD' | 'CULTURE' | 'NATURE' | 'SHOPPING';
+  rating: number;
+  description: string;
+  safetyRating?: 'VERY_SAFE' | 'SAFE' | 'CAUTION_ADVISED';
+  safetyStatus?: string;
+  zoneType: ZoneType;
+  bestTimeToVisit: string;
+  crowdDensity: 'LOW' | 'MODERATE' | 'HIGH';
+  lat?: number;
+  lng?: number;
+}
+
+export interface RestaurantRecommendation {
+  id: string;
+  name: string;
+  cuisine: string;
+  rating: number;
+  address: string;
+  hygieneScore: number; // e.g. 96/100
+  safetyStatus: string;
+  popularDishes: string[];
+}
+
+export interface ItineraryActivity {
+  time: string;
+  title: string;
+  location: string;
+  safetyNote?: string;
+  category: string;
+}
+
+export interface ItineraryDay {
+  dayNumber: number;
+  title: string;
+  activities: ItineraryActivity[];
+}
+
+export interface AuthorityBroadcast {
+  id: string;
+  title: string;
+  message: string;
+  region: string;
+  severity: 'CRITICAL' | 'WARNING' | 'INFO';
+  timestamp: string;
+  sender: string;
+  active: boolean;
+}
+
 

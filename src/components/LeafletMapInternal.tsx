@@ -1,11 +1,17 @@
-'use client';
-
 import React, { useEffect } from 'react';
-import { MapContainer, TileLayer, Circle, Marker, Popup, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, Circle, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { SafetyZone, ZoneType } from '@/types';
 import { EMERGENCY_SERVICES } from '@/lib/initialData';
+
+// Fix default Leaflet icon paths
+delete (L.Icon.Default.prototype as any)._getIconUrl;
+L.Icon.Default.mergeOptions({
+  iconRetinaUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon-2x.png',
+  iconUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-icon.png',
+  shadowUrl: 'https://unpkg.com/leaflet@1.7.1/dist/images/marker-shadow.png',
+});
 
 interface LeafletMapInternalProps {
   center: { lat: number; lng: number };
@@ -17,16 +23,19 @@ interface LeafletMapInternalProps {
   isAuthorityView?: boolean;
 }
 
-// Controller to smoothly pan map when tourist location changes
+// Component to dynamically re-center map when location updates
 function MapRecenter({ center }: { center: { lat: number; lng: number } }) {
   const map = useMap();
   useEffect(() => {
-    map.flyTo([center.lat, center.lng], map.getZoom(), { animate: true, duration: 1 });
+    map.flyTo([center.lat, center.lng], map.getZoom(), {
+      animate: true,
+      duration: 1,
+    });
   }, [center, map]);
   return null;
 }
 
-// Custom Leaflet Icons
+// Custom Leaflet Vector SVG Icons (No Emojis)
 const createTouristIcon = (zoneType: ZoneType) => {
   const colorClass =
     zoneType === 'RED' ? 'bg-red-500 animate-ping' : zoneType === 'WARNING' ? 'bg-amber-500' : 'bg-emerald-500';
@@ -36,8 +45,8 @@ const createTouristIcon = (zoneType: ZoneType) => {
     html: `
       <div class="relative flex items-center justify-center w-8 h-8">
         <div class="absolute w-8 h-8 rounded-full ${colorClass} opacity-75"></div>
-        <div class="relative w-5 h-5 rounded-full bg-blue-600 border-2 border-white shadow-lg flex items-center justify-center text-white text-xs font-bold">
-          📍
+        <div class="relative w-6 h-6 rounded-full bg-blue-600 border-2 border-white shadow-lg flex items-center justify-center text-white">
+          <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
         </div>
       </div>
     `,
@@ -48,14 +57,22 @@ const createTouristIcon = (zoneType: ZoneType) => {
 
 const policeIcon = L.divIcon({
   className: 'custom-police-marker',
-  html: `<div class="w-7 h-7 rounded-full bg-blue-700 text-white flex items-center justify-center text-sm shadow-md border-2 border-white">🚓</div>`,
+  html: `
+    <div class="w-7 h-7 rounded-full bg-blue-700 text-white flex items-center justify-center shadow-md border-2 border-white">
+      <svg class="w-4 h-4 fill-none stroke-current stroke-2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+    </div>
+  `,
   iconSize: [28, 28],
   iconAnchor: [14, 14],
 });
 
 const hospitalIcon = L.divIcon({
   className: 'custom-hospital-marker',
-  html: `<div class="w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center text-sm shadow-md border-2 border-white">🏥</div>`,
+  html: `
+    <div class="w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center shadow-md border-2 border-white">
+      <svg class="w-4 h-4 fill-none stroke-current stroke-2" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+    </div>
+  `,
   iconSize: [28, 28],
   iconAnchor: [14, 14],
 });
@@ -75,7 +92,7 @@ export const LeafletMapInternal: React.FC<LeafletMapInternalProps> = ({
       zoom={zoom}
       scrollWheelZoom={true}
       className="w-full h-full rounded-xl z-0 overflow-hidden shadow-inner"
-      style={{ minHeight: '380px' }}
+      style={{ height: '460px', width: '100%' }}
     >
       <TileLayer
         attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
@@ -116,14 +133,30 @@ export const LeafletMapInternal: React.FC<LeafletMapInternalProps> = ({
             pathOptions={pathOptions}
           >
             <Popup>
-              <div className="p-1">
-                <div className="flex items-center gap-2 font-bold text-slate-900">
-                  <span>{zone.type === 'RED' ? '🔴' : zone.type === 'WARNING' ? '🟡' : '🟢'}</span>
-                  <span>{zone.name}</span>
+              <div className="p-1 font-sans space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-extrabold text-slate-900 text-xs">{zone.name}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[9px] font-mono font-bold text-white uppercase ${
+                      zone.type === 'RED'
+                        ? 'bg-red-600'
+                        : zone.type === 'WARNING'
+                        ? 'bg-amber-600'
+                        : 'bg-emerald-600'
+                    }`}
+                  >
+                    {zone.type}
+                  </span>
                 </div>
-                <p className="text-xs text-slate-600 mt-1">{zone.description}</p>
-                <div className="text-xs font-semibold text-slate-500 mt-1">
-                  Radius: {zone.radius}m | Risk Score: {zone.riskScore}/100
+                <p className="text-xs text-slate-600">{zone.description}</p>
+                {zone.reason && (
+                  <div className="bg-slate-100 p-1.5 rounded text-[11px] text-slate-800 font-medium border border-slate-200">
+                    <strong>Safety Reason:</strong> {zone.reason}
+                  </div>
+                )}
+                <div className="text-[10px] font-mono font-semibold text-slate-500 pt-1 flex justify-between">
+                  <span>Radius: {zone.radius}m</span>
+                  <span>Risk Score: {zone.riskScore}/100</span>
                 </div>
               </div>
             </Popup>
@@ -137,13 +170,15 @@ export const LeafletMapInternal: React.FC<LeafletMapInternalProps> = ({
         icon={createTouristIcon(currentZoneType)}
       >
         <Popup>
-          <div className="p-1 font-sans">
-            <h4 className="font-bold text-slate-900 text-sm">📍 Live Tourist Position</h4>
-            <p className="text-xs text-slate-600 mt-1">
+          <div className="p-1 font-sans space-y-1">
+            <h4 className="font-bold text-slate-900 text-xs uppercase tracking-wider font-mono">
+              Live Telemetry Position
+            </h4>
+            <p className="text-xs text-slate-600 font-mono">
               Lat: {touristLocation.lat.toFixed(4)}, Lng: {touristLocation.lng.toFixed(4)}
             </p>
             <span
-              className={`inline-block px-2 py-0.5 mt-2 text-xs font-bold text-white rounded ${
+              className={`inline-block px-2 py-0.5 text-[10px] font-mono font-bold text-white rounded uppercase ${
                 currentZoneType === 'RED'
                   ? 'bg-red-600'
                   : currentZoneType === 'WARNING'
@@ -151,7 +186,7 @@ export const LeafletMapInternal: React.FC<LeafletMapInternalProps> = ({
                   : 'bg-emerald-600'
               }`}
             >
-              STATUS: {currentZoneType}
+              ZONE STATUS: {currentZoneType}
             </span>
           </div>
         </Popup>
@@ -165,10 +200,10 @@ export const LeafletMapInternal: React.FC<LeafletMapInternalProps> = ({
           icon={es.type === 'POLICE' ? policeIcon : hospitalIcon}
         >
           <Popup>
-            <div className="p-1 font-sans">
-              <h4 className="font-bold text-slate-900">{es.name}</h4>
-              <p className="text-xs text-slate-600">{es.address}</p>
-              <div className="text-xs font-bold text-blue-600 mt-1">📞 Helpline: {es.phone}</div>
+            <div className="p-1 font-sans space-y-1">
+              <h4 className="font-bold text-slate-900 text-xs">{es.name}</h4>
+              <p className="text-[11px] text-slate-600">{es.address}</p>
+              <div className="text-[11px] font-mono font-bold text-blue-600">Helpline: {es.phone}</div>
             </div>
           </Popup>
         </Marker>

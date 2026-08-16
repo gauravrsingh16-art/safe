@@ -1,4 +1,4 @@
-// File: D:\Desktop\gaurav projects\SIH\src\app\api\location\route.ts
+// File: D:\User\Desktop\Computer Science\SIH-PROTOTYE\SafeYatra-Prototype\src\app\api\location\route.ts
 import * as entry from '../../../../../src/app/api/location/route.js'
 import type { NextRequest } from 'next/server.js'
 

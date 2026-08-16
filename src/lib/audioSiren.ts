@@ -36,49 +36,12 @@ class AudioSirenService {
   }
 
   public startSiren(): void {
-    if (this.isPlaying) return;
-
-    try {
-      if (!this.audioCtx) {
-        const AudioContextClass = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        this.audioCtx = new AudioContextClass();
-      }
-
-      if (this.audioCtx.state === 'suspended') {
-        this.audioCtx.resume();
-      }
-
-      this.oscillator = this.audioCtx.createOscillator();
-      this.gainNode = this.audioCtx.createGain();
-
-      this.oscillator.type = 'sawtooth'; // Piercing siren sound profile
-      this.oscillator.frequency.setValueAtTime(880, this.audioCtx.currentTime); // High pitch (A5)
-
-      // Set initial volume
-      this.gainNode.gain.setValueAtTime(0.3, this.audioCtx.currentTime);
-
-      this.oscillator.connect(this.gainNode);
-      this.gainNode.connect(this.audioCtx.destination);
-
-      this.oscillator.start();
-      this.isPlaying = true;
-
-      // Alternate frequencies every 250ms for two-tone emergency alarm
-      let highTone = true;
-      this.sirenTimer = setInterval(() => {
-        if (!this.audioCtx || !this.oscillator || !this.isPlaying) return;
-        const targetFreq = highTone ? 880 : 660;
-        this.oscillator.frequency.setValueAtTime(targetFreq, this.audioCtx.currentTime);
-        highTone = !highTone;
-      }, 250);
-    } catch (err) {
-      console.error('Failed to start Web Audio Siren:', err);
-    }
+    // Audio siren buzzing disabled per user design requirement (Visual alerts only)
+    this.isPlaying = false;
+    this.stopSiren();
   }
 
   public stopSiren(): void {
-    if (!this.isPlaying) return;
-
     if (this.sirenTimer) {
       clearInterval(this.sirenTimer);
       this.sirenTimer = null;
@@ -92,6 +55,14 @@ class AudioSirenService {
         // Ignore if already stopped
       }
       this.oscillator = null;
+    }
+
+    if (this.audioCtx && this.audioCtx.state !== 'closed') {
+      try {
+        this.audioCtx.suspend();
+      } catch (e) {
+        // Ignore if state transition error
+      }
     }
 
     this.isPlaying = false;

@@ -10,15 +10,18 @@ import {
   LocationMode,
   RiskAssessment,
   SafetyZone,
+  Trip,
   User,
   UserRole,
   ZoneType,
 } from '@/types';
-import { DEFAULT_MAP_CENTER, INITIAL_INCIDENTS, INITIAL_SAFETY_ZONES, INITIAL_USERS } from '@/lib/initialData';
+import { DEFAULT_MAP_CENTER, INITIAL_INCIDENTS, INITIAL_SAFETY_ZONES, INDORE_SAFETY_ZONES, INITIAL_USERS } from '@/lib/initialData';
+import { MOCK_TOURIST_REVIEWS } from '@/lib/mockData';
 import { calculateHaversineDistance, evaluateLocationZone } from '@/lib/haversine';
 import { audioSiren } from '@/lib/audioSiren';
 import { BlockchainService } from '@/lib/blockchain';
 import { calculateAIRiskAssessment } from '@/lib/aiRiskEngine';
+import { CITY_DATASETS, getCityDataset } from '@/lib/cityData';
 
 interface SafetyContextType {
   currentUser: User;
@@ -50,6 +53,18 @@ interface SafetyContextType {
   setIsAudioMuted: (muted: boolean) => void;
   isAudioUnlocked: boolean;
   unlockAudio: () => Promise<boolean>;
+  isSirenPlaying: boolean;
+  stopAudioSiren: () => void;
+  trips: Trip[];
+  activeTrip: Trip | null;
+  setActiveTrip: (trip: Trip | null) => void;
+  createTrip: (tripData: {
+    destination: string;
+    startDate: string;
+    endDate: string;
+    travelersCount: number;
+    interests: string[];
+  }) => Trip;
   isOfflineMode: boolean;
   // Simulation & Action Triggers
   triggerRedZoneSimulation: () => void;
@@ -57,6 +72,7 @@ interface SafetyContextType {
   triggerSafeZoneSimulation: () => void;
   createRedZoneAtCurrentLocation: () => void;
   triggerSOS: () => void;
+  reportUserIncident: (category: string, description: string) => Incident;
   respondToIncident: (incidentId: string) => void;
   resolveIncident: (incidentId: string) => void;
   resetDemoState: () => void;
@@ -66,8 +82,15 @@ interface SafetyContextType {
   updateZone: (zone: SafetyZone) => void;
   deleteZone: (id: string) => void;
   toggleZoneActive: (id: string) => void;
+  recenterZonesOnCurrentGps: () => void;
   notificationMessage: string | null;
   clearNotificationMessage: () => void;
+  // Tourist Safety Score & Inactivity Engine
+  safetyScore: number;
+  inactivityPingCount: number;
+  triggerInactivityPing: () => void;
+  confirmInactivityPing: () => void;
+  touristReviews: any[];
 }
 
 const SafetyContext = createContext<SafetyContextType | undefined>(undefined);
@@ -97,7 +120,7 @@ export const SafetyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
 
   const [alerts, setAlerts] = useState<AlertRecord[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>(INITIAL_INCIDENTS);
-  const [activeIncident, setActiveIncident] = useState<Incident | null>(INITIAL_INCIDENTS[0]);
+  const [activeIncident, setActiveIncident] = useState<Incident | null>(null);
 
   const [riskAssessment, setRiskAssessment] = useState<RiskAssessment>(() =>
     calculateAIRiskAssessment({ zoneType: 'SAFE' })
@@ -106,8 +129,109 @@ export const SafetyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   const [isRedAlertModalOpen, setIsRedAlertModalOpen] = useState<boolean>(false);
   const [isAudioMuted, setIsAudioMuted] = useState<boolean>(false);
   const [isAudioUnlocked, setIsAudioUnlocked] = useState<boolean>(false);
+  const [isSirenPlaying, setIsSirenPlaying] = useState<boolean>(false);
   const [isOfflineMode, setIsOfflineMode] = useState<boolean>(false);
   const [notificationMessage, setNotificationMessage] = useState<string | null>(null);
+
+  // Dynamic User Trips State
+  const [trips, setTrips] = useState<Trip[]>([]);
+  const [activeTrip, setActiveTrip] = useState<Trip | null>(null);
+
+  // Inactivity Engine State
+  const [inactivityPingCount, setInactivityPingCount] = useState<number>(0);
+  const [touristReviews] = useState(MOCK_TOURIST_REVIEWS);
+
+  // Safety Score Index (out of 100)
+  const safetyScore = currentZoneType === 'RED' ? 35 : currentZoneType === 'WARNING' ? 65 : 94;
+
+  const triggerInactivityPing = () => {
+    setInactivityPingCount((prev) => {
+      const next = prev + 1;
+      if (next >= 3) {
+        setNotificationMessage('🚨 INACTIVITY WARNING 3 UNCONFIRMED: Dispatched Emergency Authority to live GPS!');
+        // Trigger automated SOS dispatch from police
+        const incId = `INC-INACT-${Date.now().toString().slice(-4)}`;
+        const autoInc: Incident = {
+          id: incId,
+          touristId: currentUser.id,
+          touristName: currentUser.name,
+          touristPhone: currentUser.phone,
+          emergencyContact: currentUser.emergencyContact,
+          safeYatraId: currentUser.safeYatraId,
+          location: touristLocation,
+          zoneName: '🚨 3-STRIKE INACTIVITY DISPATCH (RED ZONE)',
+          severity: 'HIGH',
+          status: 'ALERTED',
+          timestamp: new Date().toISOString(),
+          updatedTimestamp: new Date().toISOString(),
+          notes: 'Automated authority dispatch triggered after 3 unconfirmed inactivity pings in Red Zone.',
+          responseUnit: 'Colaba Rapid Response Unit 01',
+        };
+        setIncidents((i) => [autoInc, ...i]);
+        setActiveIncident(autoInc);
+      } else {
+        setNotificationMessage(`⚠️ INACTIVITY CHECK (${next}/3): Are you safe? Tap confirm in Notification Hub.`);
+      }
+      return next;
+    });
+  };
+
+  const confirmInactivityPing = () => {
+    setInactivityPingCount(0);
+    setNotificationMessage('✅ Safety status confirmed. Telemetry active.');
+  };
+
+  const stopAudioSiren = () => {
+    audioSiren.stopSiren();
+    setIsSirenPlaying(false);
+    setIsAudioMuted(true);
+  };
+
+  const createTrip = (tripData: {
+    destination: string;
+    startDate: string;
+    endDate: string;
+    travelersCount: number;
+    interests: string[];
+  }): Trip => {
+    const cleanDest = tripData.destination.split(',')[0].trim();
+    const destCode = cleanDest.slice(0, 3).toUpperCase() || 'TRP';
+    const randomCode = Math.floor(1000 + Math.random() * 9000);
+    const id = `TRIP-${destCode}-${Date.now().toString().slice(-4)}`;
+    const passCode = `${destCode}-${randomCode}-PASS`;
+
+    const start = new Date(tripData.startDate);
+    const end = new Date(tripData.endDate);
+    const diffTime = Math.abs(end.getTime() - start.getTime());
+    const durationDays = Math.max(1, Math.ceil(diffTime / (1000 * 60 * 60 * 24)));
+
+    const newTrip: Trip = {
+      id,
+      touristId: currentUser.id,
+      destination: tripData.destination,
+      startDate: tripData.startDate,
+      endDate: tripData.endDate,
+      durationDays,
+      travelersCount: tripData.travelersCount,
+      status: 'ACTIVE',
+      interests: tripData.interests,
+      tripPassCode: passCode,
+      riskStatus: 'LOW',
+    };
+
+    setTrips((prev) => [newTrip, ...prev]);
+    setActiveTrip(newTrip);
+
+    // Sync map telemetry to created trip city
+    const dataset = getCityDataset(tripData.destination);
+    if (dataset) {
+      setTouristLocation(dataset.center);
+      setSafetyZones(dataset.safetyZones);
+    }
+
+    setNotificationMessage(`✈️ Trip Pass Created: ${newTrip.destination} (${newTrip.tripPassCode})`);
+    return newTrip;
+  };
 
   // Refs for state machine & debounced API sync
   const watchIdRef = useRef<number | null>(null);
@@ -363,6 +487,49 @@ export const SafetyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     startLocationWatcher();
   };
 
+  const createDynamicSafetyZones = (lat: number, lng: number): SafetyZone[] => [
+    {
+      id: 'zone-safe-corridor',
+      name: 'Monitored Tourist Safe Corridor',
+      type: 'SAFE',
+      latitude: lat,
+      longitude: lng,
+      radius: 1500,
+      active: true,
+      description: 'Monitored safe zone with active police patrolling and verified tourist facilities.',
+      riskScore: 12,
+    },
+    {
+      id: 'zone-warning-sector',
+      name: 'Caution Sector (Market / Congested Area)',
+      type: 'WARNING',
+      latitude: lat + 0.003,
+      longitude: lng + 0.003,
+      radius: 350,
+      active: true,
+      description: 'Increased scam reports and dense crowd congestion area.',
+      riskScore: 58,
+    },
+    {
+      id: 'zone-red-hazard',
+      name: 'Red Hazard Zone (High Crime / Restricted Area)',
+      type: 'RED',
+      latitude: lat + 0.006,
+      longitude: lng + 0.006,
+      radius: 250,
+      active: true,
+      description: 'High incident density. Evacuate immediately or contact emergency dispatch.',
+      riskScore: 92,
+    },
+  ];
+
+  const recenterZonesOnCurrentGps = () => {
+    const dynamicZones = createDynamicSafetyZones(touristLocation.lat, touristLocation.lng);
+    setSafetyZones(dynamicZones);
+    setNotificationMessage(`📍 Safety map & geo-fence zones centered on current GPS (${touristLocation.lat.toFixed(4)}, ${touristLocation.lng.toFixed(4)})`);
+    processLocationUpdate(touristLocation.lat, touristLocation.lng, gpsAccuracy, Date.now());
+  };
+
   // SIH DEMO FEATURE: "Create Red Zone Around My Current Location"
   const createRedZoneAtCurrentLocation = () => {
     const customRedZone: SafetyZone = {
@@ -446,6 +613,31 @@ export const SafetyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setIsRedAlertModalOpen(true);
   };
 
+  const reportUserIncident = (category: string, description: string): Incident => {
+    const reportId = `INC-REP-${Math.floor(1000 + Math.random() * 9000)}`;
+    const newIncident: Incident = {
+      id: reportId,
+      alertId: `ALT-REP-${Date.now().toString().slice(-4)}`,
+      touristId: currentUser.id,
+      touristName: currentUser.name,
+      touristPhone: currentUser.phone,
+      emergencyContact: currentUser.emergencyContact,
+      safeYatraId: currentUser.safeYatraId,
+      location: touristLocation,
+      zoneName: matchedZone?.name || 'Indore Central District',
+      severity: category.includes('Accident') || category.includes('Harassment') || category.includes('Medical') ? 'HIGH' : 'MEDIUM',
+      status: 'DETECTED',
+      timestamp: new Date().toISOString(),
+      updatedTimestamp: new Date().toISOString(),
+      notes: `[USER REPORTED]: ${category} — ${description || 'No additional text details provided.'}`,
+    };
+
+    setIncidents((prev) => [newIncident, ...prev]);
+    setActiveIncident(newIncident);
+    setNotificationMessage(`📋 Incident report #${reportId} submitted & dispatched to Police Control HQ.`);
+    return newIncident;
+  };
+
   const respondToIncident = (incidentId: string) => {
     setIncidents((prev) =>
       prev.map((inc) =>
@@ -509,7 +701,7 @@ export const SafetyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     setMatchedZone(INITIAL_SAFETY_ZONES[0]);
     setAlerts([]);
     setIncidents(INITIAL_INCIDENTS);
-    setActiveIncident(INITIAL_INCIDENTS[0]);
+    setActiveIncident(null);
     setNotificationMessage('Demo state restored to baseline default.');
   };
 
@@ -565,12 +757,19 @@ export const SafetyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         setIsAudioMuted,
         isAudioUnlocked,
         unlockAudio,
+        isSirenPlaying,
+        stopAudioSiren,
+        trips,
+        activeTrip,
+        setActiveTrip,
+        createTrip,
         isOfflineMode,
         triggerRedZoneSimulation,
         triggerWarningZoneSimulation,
         triggerSafeZoneSimulation,
         createRedZoneAtCurrentLocation,
         triggerSOS,
+        reportUserIncident,
         respondToIncident,
         resolveIncident,
         resetDemoState,
@@ -579,8 +778,14 @@ export const SafetyProvider: React.FC<{ children: React.ReactNode }> = ({ childr
         updateZone,
         deleteZone,
         toggleZoneActive,
+        recenterZonesOnCurrentGps,
         notificationMessage,
         clearNotificationMessage,
+        safetyScore,
+        inactivityPingCount,
+        triggerInactivityPing,
+        confirmInactivityPing,
+        touristReviews,
       }}
     >
       {children}
