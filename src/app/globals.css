@@ -78,3 +78,12 @@
 .animate-pulseGlow {
   animation: pulseGlow 1.5s infinite ease-in-out;
 }
+
+/* Leaflet map container fixes */
+.leaflet-container {
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 420px !important;
+  border-radius: 1rem;
+  z-index: 10 !important;
+}

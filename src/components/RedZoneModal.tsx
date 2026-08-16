@@ -15,86 +15,103 @@ export const RedZoneModal: React.FC = () => {
     setIsAudioMuted,
     triggerSOS,
     triggerSafeZoneSimulation,
+    stopAudioSiren,
   } = useSafety();
 
   if (!isRedAlertModalOpen) return null;
+
+  const handleSilenceAndClose = () => {
+    stopAudioSiren();
+    setIsRedAlertModalOpen(false);
+  };
 
   const handleMuteToggle = () => {
     if (isAudioMuted) {
       audioSiren.startSiren();
       setIsAudioMuted(false);
     } else {
-      audioSiren.stopSiren();
-      setIsAudioMuted(true);
+      stopAudioSiren();
     }
   };
 
   const handleEvacuateSafeRoute = () => {
-    audioSiren.stopSiren();
+    stopAudioSiren();
+    setIsRedAlertModalOpen(false);
     triggerSafeZoneSimulation();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-lg animate-fadeIn font-sans">
-      <div className="relative max-w-md w-full bg-slate-900 border-2 border-red-600 rounded-3xl shadow-2xl overflow-hidden text-white animate-beacon space-y-4">
+    <div className="absolute inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/85 backdrop-blur-lg animate-fadeIn font-sans">
+      <div className="relative max-w-md w-full bg-slate-900 border-2 border-red-600 rounded-3xl shadow-2xl overflow-hidden text-white space-y-4">
         
         {/* Top Header */}
-        <div className="bg-gradient-to-r from-red-700 via-rose-600 to-red-800 px-6 py-6 text-center space-y-2 border-b border-red-500/50">
-          <div className="w-16 h-16 rounded-full bg-white/20 flex items-center justify-center text-white text-3xl mx-auto shadow-inner animate-bounce">
+        <div className="bg-gradient-to-r from-red-700 via-rose-600 to-red-800 px-6 py-5 text-center space-y-2 border-b border-red-500/50 relative">
+          <button
+            onClick={handleSilenceAndClose}
+            className="absolute top-4 right-4 p-2 text-white/80 hover:text-white bg-black/20 hover:bg-black/40 rounded-full transition"
+            title="Silence Siren & Close Warning"
+          >
+            <X size={20} />
+          </button>
+
+          <div className="w-14 h-14 rounded-full bg-white/20 flex items-center justify-center text-white text-3xl mx-auto shadow-inner animate-bounce">
             🚨
           </div>
           <h2 className="font-black text-2xl tracking-tight text-white uppercase">
-            RED ZONE ALERT
+            RED HAZARD ZONE BREACH
           </h2>
           <p className="text-xs font-bold text-red-100 uppercase tracking-widest">
-            High-Risk Zone Entered
+            Edge-Triggered Geo-Fence Alert
           </p>
         </div>
 
         {/* Content Body */}
         <div className="p-6 space-y-4 text-center">
-          <p className="text-sm font-semibold text-slate-200 leading-relaxed">
-            You have entered a high-risk area: <br />
-            <strong className="text-red-400 text-base">&ldquo;{matchedZone?.name || 'Restricted Zone'}&rdquo;</strong>
-          </p>
-
-          <p className="text-xs text-slate-400">
-            Please move to a safer location immediately. Authority dispatch team has been notified.
-          </p>
-
-          {/* Distance Indicator */}
-          <div className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-mono font-bold text-amber-400">
-            <span>📍 120m from safe boundary</span>
+          <div className="bg-red-950/60 border border-red-800/80 p-3.5 rounded-2xl space-y-1">
+            <p className="text-xs font-semibold text-slate-300">
+              You have stepped into a restricted/high-risk zone:
+            </p>
+            <p className="text-base font-extrabold text-red-400">
+              &ldquo;{matchedZone?.name || 'High Hazard Sector'}&rdquo;
+            </p>
           </div>
 
-          {/* Actions */}
-          <div className="space-y-3 pt-2">
+          <p className="text-xs text-slate-300 leading-relaxed font-medium">
+            🚨 Audio warning is sounding. Tap <strong>&ldquo;Silence Alarm&rdquo;</strong> anytime below to mute audio and review safe evacuation routes.
+          </p>
+
+          {/* PRIMARY UNMISSABLE MUTE SIREN BUTTON */}
+          <Button
+            onClick={handleSilenceAndClose}
+            variant="outline"
+            size="lg"
+            className="w-full py-3.5 bg-red-600 hover:bg-red-700 text-white font-black text-sm rounded-2xl border-2 border-red-400 flex items-center justify-center gap-2 shadow-lg transition-transform active:scale-95"
+            leftIcon={<VolumeX size={20} className="animate-pulse" />}
+          >
+            🔇 SILENCE ALARM & CLOSE WARNING
+          </Button>
+
+          {/* Additional Action Options */}
+          <div className="grid grid-cols-2 gap-2.5 pt-1">
             <Button
               onClick={handleEvacuateSafeRoute}
               variant="primary"
-              size="lg"
-              className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500"
-              leftIcon={<Navigation size={18} />}
+              size="md"
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs rounded-xl"
+              leftIcon={<Navigation size={16} />}
             >
-              VIEW SAFE ROUTE
+              Safe Corridor Route
             </Button>
 
             <Button
               onClick={triggerSOS}
               variant="danger"
-              size="lg"
-              className="w-full"
-              leftIcon={<Siren size={18} />}
+              size="md"
+              className="bg-rose-700 hover:bg-rose-800 text-white font-bold text-xs rounded-xl"
+              leftIcon={<Siren size={16} />}
             >
-              🆘 EMERGENCY
+              🆘 Trigger SOS
             </Button>
-
-            <button
-              onClick={handleMuteToggle}
-              className="text-xs text-slate-400 hover:text-slate-200 font-semibold transition pt-1 block mx-auto"
-            >
-              {isAudioMuted ? '🔊 Unmute Siren Sound' : '🔇 Mute Alert Siren'}
-            </button>
           </div>
         </div>
       </div>

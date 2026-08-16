@@ -1,168 +1,146 @@
 'use client';
 
-import React, { useState } from 'react';
-import { useSafety } from '@/context/SafetyContext';
-import { ShieldCheck, CheckCircle, Cpu, Copy, Check } from 'lucide-react';
-import { BlockchainService } from '@/lib/blockchain';
-import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/Badge';
-import { Card } from '@/components/ui/Card';
+import React from 'react';
+import { ShieldCheck, Lock, QrCode, Cpu, CheckCircle2, Award } from 'lucide-react';
+import { DigitalID } from '@/types';
 
-export const DigitalIdCard: React.FC = () => {
-  const { currentUser, digitalId } = useSafety();
-  const [copied, setCopied] = useState(false);
-  const [isVerifying, setIsVerifying] = useState(false);
-  const [verificationResult, setVerificationResult] = useState<ReturnType<typeof BlockchainService.verifyRecordOnLedger> | null>(null);
+interface DigitalIdCardProps {
+  digitalId: DigitalID;
+  className?: string;
+}
 
-  const handleCopyHash = () => {
-    if (typeof navigator !== 'undefined') {
-      navigator.clipboard.writeText(digitalId.recordHash);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
-
-  const handleVerifyLedger = () => {
-    setIsVerifying(true);
-    setTimeout(() => {
-      const res = BlockchainService.verifyRecordOnLedger(digitalId, currentUser);
-      setVerificationResult(res);
-      setIsVerifying(false);
-    }, 600);
-  };
-
+export const DigitalIdCard: React.FC<DigitalIdCardProps> = ({ digitalId, className = '' }) => {
   return (
-    <div className="space-y-6 font-sans">
-      {/* Visual Identity Card */}
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-slate-900 via-slate-800 to-slate-950 border-2 border-emerald-500/40 p-6 md:p-8 text-white shadow-2xl">
-        <div className="absolute top-0 right-0 -mt-10 -mr-10 w-60 h-60 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
-        <div className="absolute bottom-0 left-0 -mb-10 -ml-10 w-60 h-60 bg-blue-500/10 rounded-full blur-3xl pointer-events-none" />
+    <div className={`bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-950 text-white rounded-3xl p-5 shadow-xl border border-indigo-500/30 relative overflow-hidden space-y-4 ${className}`}>
+      {/* Background Decorative Security Hologram Grid */}
+      <div className="absolute inset-0 bg-[radial-gradient(#6366f1_1px,transparent_1px)] [background-size:16px_16px] opacity-15 pointer-events-none" />
+      <div className="absolute -top-12 -right-12 w-32 h-32 bg-indigo-500/20 rounded-full blur-2xl pointer-events-none" />
 
-        <div className="flex items-center justify-between pb-6 border-b border-slate-800">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-500 flex items-center justify-center shadow-lg">
-              <ShieldCheck className="w-7 h-7 text-white" />
-            </div>
-            <div>
-              <h3 className="font-extrabold text-xl tracking-tight text-white">SAFE YATRA</h3>
-              <p className="text-xs text-slate-400 font-medium">DIGITAL TOURIST IDENTITY CARD</p>
-            </div>
+      {/* Card Top Header */}
+      <div className="flex items-center justify-between border-b border-indigo-800/40 pb-3 relative z-10">
+        <div className="flex items-center gap-2">
+          <div className="w-8 h-8 rounded-xl bg-indigo-600/30 border border-indigo-400/40 flex items-center justify-center text-indigo-300">
+            <ShieldCheck size={20} />
           </div>
-
-          <Badge variant="safe" pulse={true}>
-            VERIFIED IDENTITY
-          </Badge>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 py-6 items-center">
-          <div className="md:col-span-2 space-y-4">
-            <div>
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">
-                Tourist Full Name
-              </span>
-              <span className="text-2xl font-black text-white">{currentUser.name}</span>
-            </div>
-
-            <div className="grid grid-cols-2 gap-4 text-xs">
-              <div>
-                <span className="text-slate-400 block mb-0.5">Safe Yatra ID</span>
-                <span className="font-mono font-bold text-emerald-400 text-sm">{currentUser.safeYatraId}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block mb-0.5">Nationality</span>
-                <span className="font-semibold text-slate-200 text-sm">{currentUser.nationality}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block mb-0.5">Emergency Contact</span>
-                <span className="font-mono font-medium text-slate-300">{currentUser.emergencyContact}</span>
-              </div>
-              <div>
-                <span className="text-slate-400 block mb-0.5">Passport / ID Ref</span>
-                <span className="font-mono font-medium text-slate-300">{currentUser.passportRef || 'IND-VERIFIED'}</span>
-              </div>
-            </div>
-          </div>
-
-          <div className="flex flex-col items-center justify-center p-4 bg-white/5 border border-white/10 rounded-2xl">
-            <div className="w-28 h-28 bg-white p-2 rounded-xl flex items-center justify-center shadow-md">
-              <svg viewBox="0 0 100 100" className="w-full h-full text-slate-900 fill-current">
-                <rect x="0" y="0" width="30" height="30" rx="4" />
-                <rect x="5" y="5" width="20" height="20" fill="white" />
-                <rect x="10" y="10" width="10" height="10" />
-                <rect x="70" y="0" width="30" height="30" rx="4" />
-                <rect x="75" y="5" width="20" height="20" fill="white" />
-                <rect x="80" y="10" width="10" height="10" />
-                <rect x="0" y="70" width="30" height="30" rx="4" />
-                <rect x="5" y="75" width="20" height="20" fill="white" />
-                <rect x="10" y="80" width="10" height="10" />
-                <rect x="35" y="10" width="10" height="10" />
-                <rect x="50" y="20" width="15" height="10" />
-                <rect x="40" y="40" width="20" height="20" />
-                <rect x="70" y="50" width="10" height="20" />
-                <rect x="80" y="80" width="15" height="15" />
-                <rect x="40" y="75" width="20" height="10" />
-              </svg>
-            </div>
-            <span className="text-[10px] text-slate-400 font-mono mt-2">Scan to Verify</span>
+          <div>
+            <span className="text-[10px] font-mono font-bold tracking-widest text-indigo-300 uppercase block">
+              BHARAT TOURISM DIGITAL ID
+            </span>
+            <h4 className="text-xs font-black tracking-wide text-white">POLYGON VERIFIED PASS</h4>
           </div>
         </div>
 
-        <div className="pt-4 border-t border-slate-800 flex items-center justify-between text-xs text-slate-400">
-          <span>Issued: {new Date(digitalId.createdAt).toLocaleDateString()}</span>
-          <span className="font-mono text-purple-400">{digitalId.network}</span>
+        <div className="flex items-center gap-1.5 bg-emerald-500/15 border border-emerald-400/30 px-2.5 py-1 rounded-full text-[10px] font-mono font-bold text-emerald-300">
+          <CheckCircle2 size={12} className="text-emerald-400" />
+          VERIFIED
         </div>
       </div>
 
-      {/* Technical Panel */}
-      <Card className="p-6 space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Cpu className="w-5 h-5 text-indigo-500" />
-            <h4 className="font-extrabold text-base text-slate-900 dark:text-white">Blockchain Audit Inspection Panel</h4>
-          </div>
-          <Badge variant="info">Polygon Amoy Testnet</Badge>
-        </div>
-
-        <p className="text-xs text-slate-600 dark:text-slate-400">
-          This digital identity record is cryptographically signed and anchored to a Polygon smart contract ledger.
-        </p>
-
-        <div className="space-y-3 font-mono text-xs">
-          <div className="bg-slate-50 dark:bg-slate-950 p-3 rounded-xl border border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <div>
-              <span className="text-slate-500 block text-[10px] uppercase font-sans">SHA-256 Record Hash</span>
-              <span className="text-emerald-600 dark:text-emerald-400 font-bold truncate max-w-[280px] sm:max-w-[400px] block">
-                {digitalId.recordHash}
-              </span>
-            </div>
-            <button
-              onClick={handleCopyHash}
-              className="text-slate-400 hover:text-slate-600 dark:hover:text-white p-1.5 rounded-lg transition"
-            >
-              {copied ? <Check size={16} className="text-emerald-500" /> : <Copy size={16} />}
-            </button>
-          </div>
-        </div>
-
-        <div className="pt-2 flex items-center justify-between">
-          <Button
-            onClick={handleVerifyLedger}
-            isLoading={isVerifying}
-            variant="primary"
-            size="sm"
-            leftIcon={<CheckCircle size={16} />}
+      {/* Body Section: QR Matrix & Tourist Info */}
+      <div className="grid grid-cols-12 gap-3 items-center relative z-10">
+        
+        {/* HIGH-FIDELITY VECTOR SVG QR BARCODE MATRIX */}
+        <div className="col-span-5 bg-white p-2.5 rounded-2xl shadow-inner border-2 border-indigo-400/40 flex flex-col items-center justify-center space-y-1.5">
+          <svg
+            viewBox="0 0 100 100"
+            className="w-full h-auto aspect-square text-slate-900 fill-current"
+            shapeRendering="crispEdges"
           >
-            Verify Smart Contract Hash
-          </Button>
+            {/* Top-Left Finder Pattern */}
+            <rect x="0" y="0" width="28" height="28" fill="#0f172a" />
+            <rect x="4" y="4" width="20" height="20" fill="#ffffff" />
+            <rect x="8" y="8" width="12" height="12" fill="#0f172a" />
 
-          {verificationResult && (
-            <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-extrabold">
-              <CheckCircle size={16} />
-              <span>Cryptographic Match (100%)</span>
-            </div>
-          )}
+            {/* Top-Right Finder Pattern */}
+            <rect x="72" y="0" width="28" height="28" fill="#0f172a" />
+            <rect x="76" y="4" width="20" height="20" fill="#ffffff" />
+            <rect x="80" y="8" width="12" height="12" fill="#0f172a" />
+
+            {/* Bottom-Left Finder Pattern */}
+            <rect x="0" y="72" width="28" height="28" fill="#0f172a" />
+            <rect x="4" y="76" width="20" height="20" fill="#ffffff" />
+            <rect x="8" y="80" width="12" height="12" fill="#0f172a" />
+
+            {/* Authentic QR Matrix Data Dots */}
+            <rect x="36" y="4" width="8" height="8" fill="#0f172a" />
+            <rect x="48" y="4" width="8" height="8" fill="#0f172a" />
+            <rect x="60" y="4" width="8" height="8" fill="#0f172a" />
+            
+            <rect x="36" y="16" width="8" height="8" fill="#0f172a" />
+            <rect x="52" y="16" width="8" height="8" fill="#0f172a" />
+
+            <rect x="4" y="36" width="8" height="8" fill="#0f172a" />
+            <rect x="16" y="36" width="8" height="8" fill="#0f172a" />
+            <rect x="28" y="36" width="8" height="8" fill="#0f172a" />
+            <rect x="40" y="36" width="8" height="8" fill="#4f46e5" />
+            <rect x="52" y="36" width="8" height="8" fill="#0f172a" />
+            <rect x="64" y="36" width="8" height="8" fill="#0f172a" />
+            <rect x="80" y="36" width="8" height="8" fill="#0f172a" />
+
+            <rect x="4" y="48" width="8" height="8" fill="#0f172a" />
+            <rect x="20" y="48" width="8" height="8" fill="#0f172a" />
+            <rect x="36" y="48" width="8" height="8" fill="#0f172a" />
+            <rect x="48" y="48" width="8" height="8" fill="#4f46e5" />
+            <rect x="60" y="48" width="8" height="8" fill="#0f172a" />
+            <rect x="76" y="48" width="8" height="8" fill="#0f172a" />
+            <rect x="88" y="48" width="8" height="8" fill="#0f172a" />
+
+            <rect x="12" y="60" width="8" height="8" fill="#0f172a" />
+            <rect x="28" y="60" width="8" height="8" fill="#0f172a" />
+            <rect x="44" y="60" width="8" height="8" fill="#0f172a" />
+            <rect x="56" y="60" width="8" height="8" fill="#0f172a" />
+            <rect x="72" y="60" width="8" height="8" fill="#0f172a" />
+            <rect x="84" y="60" width="8" height="8" fill="#0f172a" />
+
+            <rect x="36" y="72" width="8" height="8" fill="#0f172a" />
+            <rect x="48" y="72" width="8" height="8" fill="#0f172a" />
+            <rect x="64" y="72" width="8" height="8" fill="#0f172a" />
+
+            <rect x="36" y="84" width="8" height="8" fill="#0f172a" />
+            <rect x="52" y="84" width="8" height="8" fill="#0f172a" />
+            <rect x="68" y="84" width="8" height="8" fill="#0f172a" />
+            <rect x="84" y="84" width="8" height="8" fill="#0f172a" />
+          </svg>
+          <span className="text-[8px] font-mono font-bold text-slate-700 tracking-tighter">SCAN TO VERIFY</span>
         </div>
-      </Card>
+
+        {/* Tourist Meta Details */}
+        <div className="col-span-7 space-y-1.5 pl-1">
+          <div>
+            <span className="text-[9px] font-mono text-indigo-300 uppercase block">TOURIST NAME</span>
+            <h3 className="font-extrabold text-sm text-white tracking-tight">{digitalId.touristName || 'Verified Tourist'}</h3>
+          </div>
+
+          <div className="grid grid-cols-2 gap-1 text-[10px]">
+            <div>
+              <span className="text-[8px] font-mono text-slate-400 block">NATIONALITY</span>
+              <span className="font-bold text-slate-200">{digitalId.nationality || 'Indian'}</span>
+            </div>
+            <div>
+              <span className="text-[8px] font-mono text-slate-400 block">SAFE YATRA ID</span>
+              <span className="font-mono font-bold text-slate-200">{digitalId.safeYatraId || 'SY-2026-IND'}</span>
+            </div>
+          </div>
+
+          <div className="pt-1">
+            <span className="text-[8px] font-mono text-slate-400 block">POLYGON RECORD HASH</span>
+            <span className="font-mono text-[9px] font-bold text-indigo-300 tracking-wider truncate block">
+              {digitalId.recordHash || '0x7f9a...3b21'}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* Polygon Blockchain Proof Footer */}
+      <div className="bg-indigo-900/40 border border-indigo-700/40 p-2.5 rounded-xl flex items-center justify-between text-[10px] font-mono text-indigo-200 relative z-10">
+        <div className="flex items-center gap-1.5">
+          <Cpu size={14} className="text-indigo-400" />
+          <span>POLYGON MAINNET</span>
+        </div>
+        <span className="truncate max-w-[150px] text-slate-400">
+          TX: {digitalId.txHash || digitalId.recordHash || '0x7f9a8b1c...3b21'}
+        </span>
+      </div>
     </div>
   );
 };

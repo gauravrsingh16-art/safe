@@ -24,16 +24,35 @@ export const DemoControlPanel: React.FC = () => {
     isAudioUnlocked,
   } = useSafety();
 
-  const [isExpanded, setIsExpanded] = useState<boolean>(true);
+  const [isExpanded, setIsExpanded] = useState<boolean>(false);
 
   const activeUnresolvedIncident = incidents.find((i) => i.status !== 'RESOLVED');
 
+  if (!isExpanded) {
+    return (
+      <div className="fixed bottom-16 sm:bottom-6 right-3 z-50 font-sans select-none">
+        <button
+          onClick={() => setIsExpanded(true)}
+          className="px-3 py-1.5 bg-slate-900/95 hover:bg-slate-900 border border-slate-700 hover:border-emerald-500/60 text-slate-200 hover:text-white text-xs font-bold rounded-full shadow-xl flex items-center gap-2 transition-all cursor-pointer backdrop-blur-md hover:scale-105 active:scale-95 group"
+        >
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
+          </span>
+          <span className="font-semibold text-slate-200 group-hover:text-emerald-400 transition-colors">
+            Demo Controls ⚙
+          </span>
+        </button>
+      </div>
+    );
+  }
+
   return (
-    <div className="fixed bottom-4 right-4 z-50 max-w-lg w-[calc(100vw-2rem)] sm:w-auto font-sans">
+    <div className="fixed bottom-16 sm:bottom-6 right-3 z-50 max-w-lg w-[calc(100vw-2rem)] sm:w-auto font-sans">
       <div className="bg-slate-950/95 backdrop-blur-md border-2 border-emerald-500/40 rounded-2xl shadow-2xl overflow-hidden transition-all duration-300 text-white">
         {/* Header Bar */}
         <div
-          onClick={() => setIsExpanded(!isExpanded)}
+          onClick={() => setIsExpanded(false)}
           className="px-4 py-3 bg-slate-900 border-b border-slate-800 flex items-center justify-between cursor-pointer hover:bg-slate-850 transition"
         >
           <div className="flex items-center gap-2.5">
@@ -50,7 +69,7 @@ export const DemoControlPanel: React.FC = () => {
           </div>
 
           <button className="text-slate-400 hover:text-white p-1">
-            {isExpanded ? <ChevronDown size={18} /> : <ChevronUp size={18} />}
+            <ChevronDown size={18} />
           </button>
         </div>
 
